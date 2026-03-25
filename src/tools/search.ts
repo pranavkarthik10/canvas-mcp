@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getCanvasClient } from '../canvas-client.js';
+import { getCanvasClient } from '../canvas-client';
 
 export function registerSearchTools(server: McpServer) {
   const client = getCanvasClient();
