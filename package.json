@@ -1,0 +1,47 @@
+{
+  "name": "canvas-mcp",
+  "version": "1.0.0",
+  "description": "MCP server that connects Claude to Canvas LMS - manage coursework through natural conversation",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "start:http": "node dist/http-server.js",
+    "dev": "tsc --watch",
+    "dev:http": "tsc --watch & node --watch dist/http-server.js"
+  },
+  "keywords": [
+    "mcp",
+    "canvas",
+    "lms",
+    "claude",
+    "ai",
+    "education",
+    "university",
+    "assignments",
+    "model-context-protocol"
+  ],
+  "author": "",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lucanardinocchi/canvas-mcp.git"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.3"
+  }
+}
