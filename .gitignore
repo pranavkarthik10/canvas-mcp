@@ -3,6 +3,8 @@ node_modules/
 
 # Build output (users will run npm run build themselves)
 dist/
+.next/
+tsconfig.tsbuildinfo
 
 # Environment files - NEVER commit these! They contain your API token
 .env
@@ -29,3 +31,4 @@ yarn-error.log*
 
 # Optional: lock files (uncomment if you want to ignore)
 # package-lock.json
+.vercel
