@@ -14,7 +14,7 @@ import type {
   ListAnnouncementsParams,
   SubmitAssignmentParams,
   SubmissionType,
-} from './types/canvas';
+} from './types/canvas.js';
 
 interface CanvasClientConfig {
   baseUrl: string;

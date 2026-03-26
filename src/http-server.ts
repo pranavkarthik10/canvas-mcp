@@ -20,7 +20,24 @@ import { registerSearchTools } from './tools/search.js';
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 
-/** Active SSE sessions: POST /message routes here by sessionId */
+/**
+ * Optional URL prefix (no trailing slash), e.g. "/canvas" so SSE is at /canvas/sse.
+ * Use when the app sits behind a reverse proxy or you want paths like mcp.example.com/canvas/sse.
+ */
+function normalizeBasePath(raw: string | undefined): string {
+  if (!raw) return '';
+  const t = raw.trim();
+  if (!t) return '';
+  const withLeading = t.startsWith('/') ? t : `/${t}`;
+  return withLeading.replace(/\/+$/, '') || '';
+}
+
+const BASE_PATH = normalizeBasePath(process.env.BASE_PATH);
+const MESSAGE_PATH = `${BASE_PATH}/message`;
+const SSE_PATH = `${BASE_PATH}/sse`;
+const MCP_HTTP_PATH = `${BASE_PATH}/mcp`;
+
+/** Active SSE sessions: POST .../message routes here by sessionId */
 const sseSessions = new Map<
   string,
   { transport: SSEServerTransport; server: McpServer }
@@ -65,9 +82,11 @@ async function main(): Promise<void> {
 
   const streamableTransports: Record<string, StreamableHTTPServerTransport> = {};
 
-  // --- SSE (e.g. Poke): GET /sse, then POST JSON-RPC to /message?sessionId=... ---
-  app.get('/sse', async (req: Request, res: Response) => {
-    const transport = new SSEServerTransport('/message', res);
+  const routes = express.Router();
+
+  // --- SSE (e.g. Poke): GET .../sse, then POST JSON-RPC to .../message?sessionId=... ---
+  routes.get('/sse', async (req: Request, res: Response) => {
+    const transport = new SSEServerTransport(MESSAGE_PATH, res);
     const server = createMcpServer();
     const sessionId = transport.sessionId;
 
@@ -94,7 +113,7 @@ async function main(): Promise<void> {
     }
   });
 
-  app.post('/message', async (req: Request, res: Response) => {
+  routes.post('/message', async (req: Request, res: Response) => {
     const sessionId =
       typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
     if (!sessionId) {
@@ -110,7 +129,7 @@ async function main(): Promise<void> {
   });
 
   // --- Streamable HTTP MCP: POST/GET /mcp (optional; some clients use this instead of SSE) ---
-  app.post('/mcp', async (req: Request, res: Response) => {
+  routes.post('/mcp', async (req: Request, res: Response) => {
     const sessionId = req.headers['mcp-session-id'] as string | undefined;
 
     if (sessionId && streamableTransports[sessionId]) {
@@ -145,7 +164,7 @@ async function main(): Promise<void> {
     });
   });
 
-  app.get('/mcp', async (req: Request, res: Response) => {
+  routes.get('/mcp', async (req: Request, res: Response) => {
     const sessionId = req.headers['mcp-session-id'] as string;
     if (sessionId && streamableTransports[sessionId]) {
       await streamableTransports[sessionId].handleRequest(req, res);
@@ -154,15 +173,32 @@ async function main(): Promise<void> {
     }
   });
 
+  routes.get('/health', (_req: Request, res: Response) => {
+    res.json({ status: 'ok', service: 'canvas-mcp', basePath: BASE_PATH || '/' });
+  });
+
+  if (BASE_PATH) {
+    app.use(BASE_PATH, routes);
+  } else {
+    app.use(routes);
+  }
+
+  // Load balancers often probe /health at the site root
   app.get('/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok', service: 'canvas-mcp' });
+    res.json({ status: 'ok', service: 'canvas-mcp', basePath: BASE_PATH || '/' });
   });
 
   app.listen(PORT, HOST, () => {
-    console.log(`Canvas MCP HTTP server on http://${HOST}:${PORT}`);
-    console.log(`  SSE:     GET  http://${HOST}:${PORT}/sse`);
-    console.log(`  Message: POST http://${HOST}:${PORT}/message?sessionId=...`);
-    console.log(`  Streamable HTTP: http://${HOST}:${PORT}/mcp`);
+    const origin = `http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PORT}`;
+    const prefix = BASE_PATH || '';
+    console.log(`Canvas MCP HTTP server on ${origin}${prefix || ''}`);
+    console.log(`  SSE:     GET  ${origin}${SSE_PATH}`);
+    console.log(`  Message: POST ${origin}${MESSAGE_PATH}?sessionId=...`);
+    console.log(`  Streamable HTTP: ${origin}${MCP_HTTP_PATH}`);
+    if (BASE_PATH) {
+      console.log(`  Health (prefixed): GET ${origin}${BASE_PATH}/health`);
+    }
+    console.log(`  Health (root): GET ${origin}/health`);
   });
 }
 
